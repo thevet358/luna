@@ -465,9 +465,9 @@
         '<button class="btn danger" id="sPDel">Удалить данные партнёра</button>' : '') + '</div>' +
       '<div class="card"><h3>🔒 Защита PIN-кодом</h3><p class="muted small" style="margin-top:0">' + (s.pin ? 'PIN-код включён.' : 'Приложение откроется только после ввода 4 цифр.') + '</p>' +
       '<button class="btn ghost" id="sPin">' + (s.pin ? 'Отключить PIN-код' : 'Установить PIN-код') + '</button></div>' +
-      '<div class="card"><h3>💾 Резервная копия</h3><p class="muted small" style="margin-top:0">Данные хранятся только на этом телефоне. Делай копию раз в месяц и сохраняй её, например, в «Избранное» Telegram. Так данные не пропадут при смене телефона или переустановке.</p>' +
+      '<div class="card"><h3>💾 Резервная копия</h3><p class="muted small" style="margin-top:0">Данные хранятся только на этом телефоне. Делай копию раз в месяц и сохраняй файл в «Файлы» или в «Избранное» Telegram. Так данные не пропадут при смене телефона или переустановке.</p>' +
       '<button class="btn ghost" id="sExp">Сохранить копию</button><button class="btn ghost" id="sImp">Восстановить из копии</button></div>' +
-      '<div class="card"><h3>О приложении</h3><p class="muted small" style="margin:0;line-height:1.45">Луна 1.2. Работает полностью офлайн, ничего не отправляет в интернет. Прогнозы основаны на календарном методе и не заменяют врача и контрацепцию.</p></div>' +
+      '<div class="card"><h3>О приложении</h3><p class="muted small" style="margin:0;line-height:1.45">Луна 1.3. Работает полностью офлайн, ничего не отправляет в интернет. Прогнозы основаны на календарном методе и не заменяют врача и контрацепцию.</p></div>' +
       '<button class="btn danger" id="sDel">Удалить все данные</button>';
 
     function num(id, key, min, max) {
@@ -495,47 +495,65 @@
     };
   }
 
+  /* Резервная копия: сжатый код, сохраняется файлом или текстом */
+  var BPREFIX = 'LUNA_BACKUP2:';
   function exportData() {
-    var text = 'LUNA_BACKUP:' + JSON.stringify(DB);
     var fname = 'luna-backup-' + C.today() + '.txt';
-    if (window.Android && Android.share) { Android.share(text); return; }
-    modal('<h3>Резервная копия</h3><p class="muted small">Скопируй текст ниже и сохрани его (например, в «Избранное» Telegram или в Заметки). Чтобы восстановить, вставь его в «Восстановить из копии».</p>' +
-      '<textarea id="eT" readonly style="min-height:120px;font-size:12px">' + esc(text) + '</textarea>' +
-      '<button class="btn" id="eCopy">Скопировать</button>' +
-      (navigator.share ? '<button class="btn ghost" id="eShare">Поделиться…</button>' : '') +
-      '<button class="btn ghost" id="eFile">Скачать файлом</button><button class="btn ghost" id="eClose">Закрыть</button>', function (m) {
-      $('#eCopy', m).onclick = function () {
-        var ta = $('#eT', m); ta.select(); ta.setSelectionRange(0, text.length);
-        var ok = false;
-        try { if (navigator.clipboard) { navigator.clipboard.writeText(text); ok = true; } } catch (e) {}
-        if (!ok) { try { ok = document.execCommand('copy'); } catch (e) {} }
-        toast(ok ? 'Скопировано' : 'Выдели текст и скопируй вручную');
-      };
-      if ($('#eShare', m)) $('#eShare', m).onclick = function () { navigator.share({ title: 'Луна: резервная копия', text: text }).catch(function () {}); };
-      $('#eFile', m).onclick = function () {
-        var blob = new Blob([text], { type: 'text/plain' }), url = URL.createObjectURL(blob), aEl = document.createElement('a');
-        aEl.href = url; aEl.download = fname; document.body.appendChild(aEl); aEl.click(); aEl.remove();
-        setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
-      };
-      $('#eClose', m).onclick = closeModal;
+    pack(DB, BPREFIX).then(function (text) {
+      if (window.Android && Android.saveFile) { Android.saveFile(fname, text); return; }
+      if (window.Android && Android.share) { Android.share(text); return; }
+      var file = null;
+      try { file = new File([text], fname, { type: 'text/plain' }); } catch (e) {}
+      var canFile = file && navigator.canShare && navigator.canShare({ files: [file] });
+      modal('<h3>💾 Резервная копия</h3><p class="muted small">Сохрани файл в «Файлы» (кнопка «Сохранить в Файлы») или отправь себе в Telegram. Чтобы восстановить: «Ещё» → «Восстановить из копии» → «Выбрать файл».</p>' +
+        '<button class="btn" id="eFile">📁 Сохранить файлом</button>' +
+        '<button class="btn ghost" id="eCopy">Скопировать текстом</button><button class="btn ghost" id="eClose">Закрыть</button>', function (m) {
+        $('#eFile', m).onclick = function () {
+          if (canFile) { navigator.share({ files: [file], title: 'Луна: резервная копия' }).catch(function () {}); return; }
+          var url = URL.createObjectURL(new Blob([text], { type: 'text/plain' })), aEl = document.createElement('a');
+          aEl.href = url; aEl.download = fname; document.body.appendChild(aEl); aEl.click(); aEl.remove();
+          setTimeout(function () { URL.revokeObjectURL(url); }, 3000);
+        };
+        $('#eCopy', m).onclick = function () {
+          var ok = false;
+          try { if (navigator.clipboard) { navigator.clipboard.writeText(text); ok = true; } } catch (e) {}
+          if (!ok) { var ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); try { ok = document.execCommand('copy'); } catch (e) {} ta.remove(); }
+          toast(ok ? 'Скопировано' : 'Не получилось скопировать, сохрани файлом');
+        };
+        $('#eClose', m).onclick = closeModal;
+      });
+    }).catch(function () { toast('Не получилось создать копию'); });
+  }
+  function restoreFromText(v) {
+    v = (v || '').trim();
+    var p;
+    if (v.indexOf(BPREFIX) >= 0) p = unpack(v, BPREFIX);
+    else p = Promise.resolve().then(function () { return JSON.parse(v.slice(v.indexOf('{'))); }); // старый формат LUNA_BACKUP:{...}
+    return p.then(function (d) {
+      if (!d || !Array.isArray(d.periodDays)) throw new Error('bad');
+      var keepView = DB.settings.view;
+      DB = normalize(d); DB.settings.onboarded = true; if (!DB.partner) DB.settings.view = 'me';
+      save(); closeModal(); tab = 'today'; render(); toast('Данные восстановлены');
     });
   }
   function importData() {
-    modal('<h3>Восстановить из копии</h3><p class="muted small">Вставь сохранённый текст копии (начинается с LUNA_BACKUP). Текущие данные будут заменены.</p>' +
-      '<textarea id="iT" placeholder="LUNA_BACKUP:{...}"></textarea>' +
-      '<button class="btn" id="iGo">Восстановить</button><button class="btn ghost" id="iNo">Отмена</button>', function (m) {
+    modal('<h3>Восстановить из копии</h3><p class="muted small">Выбери сохранённый файл копии или вставь её текст. Текущие данные на этом телефоне будут заменены.</p>' +
+      '<button class="btn" id="iFileBtn">📁 Выбрать файл</button><input type="file" id="iFile" accept=".txt,.json,text/plain,application/json" style="display:none">' +
+      '<textarea id="iT" placeholder="или вставь текст копии сюда" style="margin-top:12px"></textarea>' +
+      '<button class="btn ghost" id="iGo">Восстановить из текста</button><button class="btn ghost" id="iNo">Отмена</button>', function (m) {
+      function fail() { toast('Не получилось прочитать копию. Проверь, что это файл копии Луны'); }
       $('#iNo', m).onclick = closeModal;
-      $('#iGo', m).onclick = function () {
-        var v = $('#iT', m).value.trim().replace(/^LUNA_BACKUP:/, '');
-        try {
-          var d = JSON.parse(v);
-          if (!d || !Array.isArray(d.periodDays)) throw new Error('bad');
-          DB = normalize(d); DB.settings.onboarded = true; save(); closeModal(); tab = 'today'; render(); toast('Данные восстановлены');
-        } catch (e) { toast('Не получилось прочитать копию. Проверь, что текст вставлен полностью'); }
+      $('#iFileBtn', m).onclick = function () { $('#iFile', m).click(); };
+      $('#iFile', m).onchange = function () {
+        var f = this.files && this.files[0]; if (!f) return;
+        var r = new FileReader();
+        r.onload = function () { restoreFromText(String(r.result)).catch(fail); };
+        r.onerror = fail;
+        r.readAsText(f);
       };
+      $('#iGo', m).onclick = function () { restoreFromText($('#iT', m).value).catch(fail); };
     });
   }
-
   /* ---------- Уровень сил ---------- */
   // Влияние отметок на силы (в процентах)
   var EN_MOD = {
@@ -649,14 +667,16 @@
     return out;
   }
   function pipe(bytes, stream) { return new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer().then(function (b) { return new Uint8Array(b); }); }
-  function pack(obj) {
+  function pack(obj, pre) {
+    pre = pre || PREFIX;
     var raw = new TextEncoder().encode(JSON.stringify(obj));
-    if (typeof CompressionStream === 'undefined') return Promise.resolve(PREFIX + 'j' + bytesToB64(raw));
-    return pipe(raw, new CompressionStream('deflate-raw')).then(function (z) { return PREFIX + 'z' + bytesToB64(z); });
+    if (typeof CompressionStream === 'undefined') return Promise.resolve(pre + 'j' + bytesToB64(raw));
+    return pipe(raw, new CompressionStream('deflate-raw')).then(function (z) { return pre + 'z' + bytesToB64(z); });
   }
-  function unpack(text) {
-    var i = text.indexOf(PREFIX); if (i < 0) return Promise.reject(new Error('nocode'));
-    var body = text.slice(i + PREFIX.length).replace(/\s+/g, ''), kind = body[0], bytes = b64ToBytes(body.slice(1));
+  function unpack(text, pre) {
+    pre = pre || PREFIX;
+    var i = text.indexOf(pre); if (i < 0) return Promise.reject(new Error('nocode'));
+    var body = text.slice(i + pre.length).replace(/\s+/g, ''), kind = body[0], bytes = b64ToBytes(body.slice(1));
     var p = kind === 'z' ? pipe(bytes, new DecompressionStream('deflate-raw')) : Promise.resolve(bytes);
     return p.then(function (b) { return JSON.parse(new TextDecoder().decode(b)); });
   }
@@ -700,7 +720,7 @@
     });
     return { name: o.n || '', updatedAt: o.u, from: o.f, periodDays: days, logs: logs, cycleLen: o.cl || 28, periodLen: o.pl || 5 };
   }
-  window.LunaPartner = { buildPayload: buildPayload, pack: pack, unpack: unpack, payloadToData: payloadToData }; // для тестов
+  window.LunaPartner = { buildPayload: buildPayload, pack: pack, unpack: unpack, payloadToData: payloadToData, restore: restoreFromText, getDB: function () { return DB; } }; // для тестов
 
   function sharePartner() {
     if (!DB.periodDays.length && !Object.keys(DB.logs).length) return toast('Пока нечего отправлять: сначала отметь месячные');

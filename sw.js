@@ -1,5 +1,5 @@
 /* Кэширует приложение, чтобы оно открывалось без интернета */
-var CACHE = 'luna-v3';
+var CACHE = 'luna-v4';
 var FILES = ['./', './index.html', './style.css', './core.js', './tips.js', './app.js', './manifest.webmanifest',
   './icon-180.png', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); })); self.skipWaiting(); });
