@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#faf7ff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Луна">
+<title>Луна</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <main id="screen"></main>
+  <nav id="tabs">
+    <button data-tab="today"><span class="ti">🌙</span><span>Сегодня</span></button>
+    <button data-tab="calendar"><span class="ti">📅</span><span>Календарь</span></button>
+    <button data-tab="history"><span class="ti">📊</span><span>Циклы</span></button>
+    <button data-tab="tips"><span class="ti">💡</span><span>Советы</span></button>
+    <button data-tab="settings"><span class="ti">⚙️</span><span>Ещё</span></button>
+  </nav>
+</div>
+<div id="sheet" class="hidden"></div>
+<div id="modal" class="hidden"></div>
+<div id="lock" class="hidden"></div>
+<div id="toast" class="hidden"></div>
+<script src="core.js"></script>
+<script src="tips.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
